@@ -6,6 +6,7 @@ import { cardStatus, isReviewed, progress, reducer } from '../lib/review.ts'
 import { autosaveEnabled, clearProgress, saveProgress, setAutosaveEnabled } from '../lib/storage.ts'
 import type { Session } from '../lib/types.ts'
 import { Deck } from './Deck.tsx'
+import { FilesChanged } from './FilesChanged.tsx'
 import { Diagram } from './Diagram.tsx'
 import { FileFilter } from './FileFilter.tsx'
 import { SaveDialog } from './SaveDialog.tsx'
@@ -17,7 +18,7 @@ export function Review({ session, onClose }: { session: Session; onClose: () => 
   const hiddenCount = session.deck.length - deck.length
   const shownIds = new Set(deck.map((c) => c.id))
   const edges = hiddenCount ? session.edges.filter((e) => shownIds.has(e.from) && shownIds.has(e.to)) : session.edges
-  const [view, setView] = useState<'cards' | 'diagram'>('cards')
+  const [view, setView] = useState<'cards' | 'diagram' | 'diff'>('cards')
   const [index, setIndex] = useState(() => {
     const first = deck.findIndex((c) => !isReviewed(session.review, c.id))
     return first < 0 ? deck.length : first
@@ -103,11 +104,20 @@ export function Review({ session, onClose }: { session: Session; onClose: () => 
         </button>
         <h1 title={session.description || undefined}>{session.title}</h1>
         <nav className="tabs">
-          <button type="button" className={view === 'cards' ? 'on' : ''} onClick={() => setView('cards')}>
+          <button type="button" className={view === 'cards' ? 'on' : ''} onClick={() => {
+            if (view === 'diff' && (!deck[index] || isReviewed(review, deck[index].id))) {
+              const next = deck.findIndex((card) => !isReviewed(review, card.id))
+              setIndex(next < 0 ? deck.length : next)
+            }
+            setView('cards')
+          }}>
             Cards
           </button>
           <button type="button" className={view === 'diagram' ? 'on' : ''} onClick={() => setView('diagram')}>
             Diagram
+          </button>
+          <button type="button" className={view === 'diff' ? 'on' : ''} onClick={() => setView('diff')}>
+            Diff
           </button>
         </nav>
         <label className="wrap-toggle" title="Wrap long code lines and scroll vertically">
@@ -127,43 +137,45 @@ export function Review({ session, onClose }: { session: Session; onClose: () => 
         </button>
       </header>
 
-      <div className="progress">
-        <div className="progress-track" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
-          <div style={{ width: `${percent}%` }} />
+      {view !== 'diff' && (
+        <div className="progress">
+          <div className="progress-track" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
+            <div style={{ width: `${percent}%` }} />
+          </div>
+          <span className="progress-label">
+            <b>{percent}%</b> reviewed, {reviewed}/{deck.length} cards
+          </span>
+          <button
+            type="button"
+            className={`btn filter-btn${hiddenCount ? ' on' : ''}`}
+            onClick={() => setDialog('files')}
+            title="Choose which files and folders to review"
+          >
+            Filter files{hiddenCount > 0 && <small>{hiddenCount} cards hidden</small>}
+          </button>
+          <div className="ticks">
+            {deck.map((card, i) => (
+              <button
+                type="button"
+                key={card.id}
+                className={`st-${cardStatus(review, card.id)}${
+                  card.provisional && !isReviewed(review, card.id) ? ' tick-prov' : ''
+                }${i === index ? ' current' : ''}`}
+                title={`${i + 1}. ${card.title}`}
+                onClick={() => {
+                  setIndex(i)
+                  setView('cards')
+                }}
+              />
+            ))}
+            {toast && (
+              <div className="toast" role="status">
+                Restored your auto-saved progress for this file.
+              </div>
+            )}
+          </div>
         </div>
-        <span className="progress-label">
-          <b>{percent}%</b> reviewed, {reviewed}/{deck.length} cards
-        </span>
-        <button
-          type="button"
-          className={`btn filter-btn${hiddenCount ? ' on' : ''}`}
-          onClick={() => setDialog('files')}
-          title="Choose which files and folders to review"
-        >
-          Files{hiddenCount > 0 && <small>{hiddenCount} cards hidden</small>}
-        </button>
-        <div className="ticks">
-          {deck.map((card, i) => (
-            <button
-              type="button"
-              key={card.id}
-              className={`st-${cardStatus(review, card.id)}${
-                card.provisional && !isReviewed(review, card.id) ? ' tick-prov' : ''
-              }${i === index ? ' current' : ''}`}
-              title={`${i + 1}. ${card.title}`}
-              onClick={() => {
-                setIndex(i)
-                setView('cards')
-              }}
-            />
-          ))}
-          {toast && (
-            <div className="toast" role="status">
-              Restored your auto-saved progress for this file.
-            </div>
-          )}
-        </div>
-      </div>
+      )}
 
       {warnings.length > 0 && (
         <button type="button" className="notice" onClick={() => setWarnings([])} title="Dismiss">
@@ -182,6 +194,8 @@ export function Review({ session, onClose }: { session: Session; onClose: () => 
           paused={dialog !== null}
           hiddenCount={hiddenCount}
         />
+      ) : view === 'diff' ? (
+        <FilesChanged deck={session.deck} review={review} dispatch={dispatch} onFilter={setHiddenFiles} />
       ) : (
         <Diagram
           deck={deck}

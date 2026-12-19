@@ -38,7 +38,7 @@ function readCards(v: unknown): CardSpec[] {
 export function readReview(v: unknown, deck: DeckCard[]): ReviewState {
   const review = emptyReview()
   if (!isObject(v)) return review
-  const cardIds = new Set(deck.map((c) => c.id))
+  const cardIds = new Map(deck.map((c) => [c.id, c]))
   if (Array.isArray(v.hiddenFiles)) {
     const files = new Set(deck.flatMap(cardFiles))
     review.hiddenFiles = v.hiddenFiles.filter((f): f is string => typeof f === 'string' && files.has(f))
@@ -46,7 +46,10 @@ export function readReview(v: unknown, deck: DeckCard[]): ReviewState {
   if (isObject(v.cards)) {
     for (const [id, c] of Object.entries(v.cards)) {
       if (!cardIds.has(id) || !isObject(c)) continue
+      const files = cardFiles(cardIds.get(id)!)
+      const viewedBy = c.viewedBy
       review.cards[id] = {
+        ...(Array.isArray(viewedBy) ? { viewedBy: files.filter((file) => viewedBy.includes(file)) } : {}),
         ...(c.accepted === true ? { accepted: true } : {}),
         ...(c.provisional === 'dismissed' || c.provisional === 'adopted' ? { provisional: c.provisional } : {}),
       }

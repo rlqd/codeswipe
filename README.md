@@ -7,6 +7,8 @@ Use it here - https://rlqd.github.io/codeswipe/
 
 ![Codeswipe](codeswipe.webp)
 
+In the **Diff** tab, choose **Combined** for a unified diff or **Split** for old and new code side by side. Click an agent comment to adopt or dismiss it. Click a filename in the sidebar to jump to its changes. Uncheck files or folders to hide them. Click a line number to add a review comment or click an existing comment to edit it. Checking **Viewed** collapses the file and completes every card that includes it. Unchecking it keeps separate card approvals, comments and credit from other viewed files.
+
 ## Run it locally / development
 
 ```
@@ -19,7 +21,7 @@ npm run lint
 
 - `skill/codeswipe-review/` is the agent skill that produces the review file. `SKILL.md` explains how to split, order and annotate a diff; `scripts/codeswipe.mjs` numbers the diff lines, assembles the file and validates it. The app serves both from its start screen.
 - `src/lib/` holds everything that is not UI: the diff parser, deck building (including splitting long cards), review state, file load/save, Markdown export and the diagram layout.
-- `src/components/` holds the screens: `Home`, and `Review` with its two views, `Deck` and `Diagram`.
+- `src/components/` holds the screens: `Home`, and `Review` with its three views, `Deck`, `Diagram` and `FilesChanged`.
 - `src/sample/sample.codeswipe.json` is the built-in sample, generated with the skill script.
 
 ## The review file

@@ -13,6 +13,7 @@ export interface DiffRow {
   text: string
   file: string
   hunk: number
+  header?: string
 }
 
 export interface ProvisionalComment {
@@ -57,6 +58,7 @@ export interface ReviewComment {
 
 export interface CardReview {
   accepted?: boolean
+  viewedBy?: string[]
   /** What the reviewer did with the agent's provisional comment. */
   provisional?: 'dismissed' | 'adopted'
 }

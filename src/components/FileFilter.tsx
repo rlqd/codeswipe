@@ -8,15 +8,19 @@ interface Props {
   deck: DeckCard[]
   hidden: string[]
   onChange: (hidden: string[]) => void
-  onClose: () => void
 }
 
-export function FileFilter({ deck, hidden, onChange, onClose }: Props) {
+type FilterProps = Props & (
+  | { onClose: () => void; onNavigate?: never }
+  | { onNavigate: (file: string) => void; onClose?: never }
+)
+
+export function FileFilter({ deck, hidden, onChange, onClose, onNavigate }: FilterProps) {
   const tree = buildTree(deck)
   const [closed, setClosed] = useState<string[]>([])
-  const shown = visibleDeck(deck, hidden).length
 
   useEffect(() => {
+    if (!onClose) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -29,8 +33,10 @@ export function FileFilter({ deck, hidden, onChange, onClose }: Props) {
 
   const renderNode = (node: TreeNode, depth: number) => {
     const off = node.files.filter((f) => hidden.includes(f)).length
-    const folder = node.file === null
+    const file = node.file
+    const folder = file === null
     const open = !closed.includes(node.path)
+    const link = onNavigate && !folder
     return (
       <li key={`${node.path}:${folder}`}>
         <div className="tree-row" style={{ paddingLeft: depth * 18 }}>
@@ -47,26 +53,49 @@ export function FileFilter({ deck, hidden, onChange, onClose }: Props) {
           ) : (
             <span className="tree-fold" />
           )}
-          <label>
+          <label className={link ? 'tree-check' : undefined}>
             <input
               type="checkbox"
+              aria-label={link ? `Show ${node.path}` : undefined}
               checked={off === 0}
               ref={(el) => {
                 if (el) el.indeterminate = off > 0 && off < node.files.length
               }}
               onChange={(e) => setChecked(node, e.target.checked)}
             />
-            <span className={folder ? 'tree-dir' : 'tree-file'}>{folder ? `${node.name}/` : node.name}</span>
+            {!link && <span className={folder ? 'tree-dir' : 'tree-file'}>{folder ? `${node.name}/` : node.name}</span>}
           </label>
-          <span className="tree-count" title="Cards with code from here">
+          {link && (
+            <button type="button" className="tree-file" title={node.path} disabled={off > 0}
+              onClick={() => onNavigate(file)}>
+              {node.name}
+            </button>
+          )}
+          {!onNavigate && <span className="tree-count" title="Cards with code from here">
             {node.cards}
-          </span>
+          </span>}
         </div>
         {folder && open && <ul>{node.children.map((child) => renderNode(child, depth + 1))}</ul>}
       </li>
     )
   }
 
+  const list = <ul className="tree">{tree.map((node) => renderNode(node, 0))}</ul>
+  if (onNavigate) {
+    return (
+      <aside className="diff-sidebar" aria-label="Changed files">
+        <header>
+          <strong>Files</strong>
+          <button type="button" className="btn" onClick={() => onChange([])} disabled={!hidden.length}>
+            Show all
+          </button>
+        </header>
+        {list}
+      </aside>
+    )
+  }
+
+  const shown = visibleDeck(deck, hidden).length
   return (
     <Modal onClose={onClose}>
       <h3>Files</h3>
@@ -74,7 +103,7 @@ export function FileFilter({ deck, hidden, onChange, onClose }: Props) {
         Cards from unchecked files and folders are hidden. A card that spans several files stays until all of them are
         unchecked.
       </p>
-      <ul className="tree">{tree.map((node) => renderNode(node, 0))}</ul>
+      {list}
       <div className="modal-actions">
         <button type="button" className="btn" onClick={() => onChange([])} disabled={!hidden.length}>
           Check all

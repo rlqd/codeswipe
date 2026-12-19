@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState, type ActionDispatch, type CSSProperties, type PointerEvent } from 'react'
-import { commentsOf, isReviewed, newId, type Action } from '../lib/review.ts'
-import type { DeckCard, ReviewComment, ReviewState, Severity } from '../lib/types.ts'
+import { commentsOf, isReviewed, type Action } from '../lib/review.ts'
+import type { DeckCard, ReviewState } from '../lib/types.ts'
 import { CodeCard } from './CodeCard.tsx'
 import { ProvisionalModal, ReviewDialog, type Draft } from './Dialogs.tsx'
 
@@ -73,22 +73,6 @@ export function Deck({ deck, index, setIndex, review, dispatch, onFinish, paused
     setDrag(null)
     setPrompting(false)
     setDraft({ card, lines, existing, prefill: !existing && !lines && provisionalOpen(card) ? card.provisional : null })
-  }
-
-  const save = (severity: Severity, text: string) => {
-    if (!draft) return
-    const comment: ReviewComment = {
-      id: draft.existing?.id ?? newId(),
-      card: draft.card.id,
-      severity,
-      text,
-      lines: draft.lines,
-      createdAt: draft.existing?.createdAt ?? new Date().toISOString(),
-    }
-    dispatch({ type: 'saveComment', comment, adoptProvisional: draft.prefill !== null })
-    setDraft(null)
-    // A verdict on the whole card finishes it; a line comment leaves room for more.
-    if (!draft.lines) leave('left')
   }
 
   const go = (delta: number) => {
@@ -238,11 +222,10 @@ export function Deck({ deck, index, setIndex, review, dispatch, onFinish, paused
         <ReviewDialog
           key={draft.existing?.id ?? 'new'}
           draft={draft}
-          onSave={save}
+          dispatch={dispatch}
           onCancel={() => setDraft(null)}
-          onDelete={() => {
-            if (draft.existing) dispatch({ type: 'deleteComment', id: draft.existing.id })
-            setDraft(null)
+          onSaved={() => {
+            if (!draft.lines) leave('left')
           }}
         />
       )}

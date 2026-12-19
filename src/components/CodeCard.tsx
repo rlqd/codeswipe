@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type PointerEvent } from 'react'
 import { MAX_ROWS, lineLabel, rowsFor } from '../lib/deck.ts'
 import { highlight } from '../lib/highlight.ts'
-import { commentsOf } from '../lib/review.ts'
+import { commentsOf, isAccepted } from '../lib/review.ts'
 import type { DeckCard, ReviewComment, ReviewState } from '../lib/types.ts'
 
 interface Props {
@@ -148,7 +148,7 @@ export function CodeCard({ card, number, review, activeLines, onSelectLines, onE
       </div>
 
       <footer className="card-foot">
-        {state?.accepted && (
+        {isAccepted(review, card.id) && (
           <button type="button" data-noswipe className="chip sev-accepted" onClick={onUnaccept} title="Undo accept">
             ✓ accepted <span className="chip-x">✕</span>
           </button>
@@ -166,7 +166,7 @@ export function CodeCard({ card, number, review, activeLines, onSelectLines, onE
             <span className="chip-where">{c.lines ? `L${lineLabel(rowsFor(card, c.lines))}` : 'whole card'}</span>
           </button>
         ))}
-        {!state?.accepted && comments.length === 0 && (
+        {!isAccepted(review, card.id) && comments.length === 0 && (
           <span className="card-hint">Swipe right to accept, left to comment. Tap or drag line numbers to comment on lines.</span>
         )}
       </footer>

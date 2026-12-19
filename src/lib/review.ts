@@ -1,6 +1,7 @@
 import type { DeckCard, ReviewComment, ReviewState, Severity, Status } from './types.ts'
 
 export type Action =
+  | { type: 'setViewed'; file: string; cards: DeckCard[]; viewed: boolean }
   | { type: 'accept'; card: string; dismissProvisional?: boolean }
   | { type: 'unaccept'; card: string }
   | { type: 'saveComment'; comment: ReviewComment; adoptProvisional?: boolean }
@@ -15,6 +16,16 @@ export function reducer(state: ReviewState, action: Action): ReviewState {
     [id]: { ...state.cards[id], ...patch },
   })
   switch (action.type) {
+    case 'setViewed': {
+      const cards = { ...state.cards }
+      for (const { id } of action.cards) {
+        const viewedBy = new Set(cards[id]?.viewedBy)
+        if (action.viewed) viewedBy.add(action.file)
+        else viewedBy.delete(action.file)
+        cards[id] = { ...cards[id], viewedBy: [...viewedBy] }
+      }
+      return { ...state, cards }
+    }
     case 'accept':
       return {
         ...state,
@@ -24,7 +35,7 @@ export function reducer(state: ReviewState, action: Action): ReviewState {
         }),
       }
     case 'unaccept':
-      return { ...state, cards: patchCard(action.card, { accepted: false }) }
+      return { ...state, cards: patchCard(action.card, { accepted: false, viewedBy: [] }) }
     case 'saveComment': {
       const { comment } = action
       const exists = state.comments.some((c) => c.id === comment.id)
@@ -45,8 +56,11 @@ export function reducer(state: ReviewState, action: Action): ReviewState {
 
 export const commentsOf = (review: ReviewState, card: string) => review.comments.filter((c) => c.card === card)
 
+export const isAccepted = (review: ReviewState, card: string) =>
+  Boolean(review.cards[card]?.accepted || review.cards[card]?.viewedBy?.length)
+
 export const isReviewed = (review: ReviewState, card: string) =>
-  Boolean(review.cards[card]?.accepted) || review.comments.some((c) => c.card === card)
+  isAccepted(review, card) || review.comments.some((c) => c.card === card)
 
 const RANK: Severity[] = ['reject', 'question', 'comment']
 
@@ -54,7 +68,7 @@ const RANK: Severity[] = ['reject', 'question', 'comment']
 export function cardStatus(review: ReviewState, card: string): Status {
   const mine = commentsOf(review, card)
   const worst = RANK.find((s) => mine.some((c) => c.severity === s))
-  return worst ?? (review.cards[card]?.accepted ? 'accepted' : 'none')
+  return worst ?? (isAccepted(review, card) ? 'accepted' : 'none')
 }
 
 /** Share of the changed code that has been reviewed, 0 to 1. */

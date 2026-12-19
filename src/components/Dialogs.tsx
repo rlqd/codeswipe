@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { newId, type Action } from '../lib/review.ts'
 import { lineLabel, rowsFor } from '../lib/deck.ts'
 import { SEVERITIES } from '../lib/types.ts'
 import type { DeckCard, ProvisionalComment, ReviewComment, Severity } from '../lib/types.ts'
@@ -23,12 +24,29 @@ export interface Draft {
 
 interface ReviewDialogProps {
   draft: Draft
-  onSave: (severity: Severity, text: string) => void
-  onDelete: () => void
+  dispatch: (action: Action) => void
+  onSaved?: () => void
   onCancel: () => void
 }
 
-export function ReviewDialog({ draft, onSave, onDelete, onCancel }: ReviewDialogProps) {
+export function ReviewDialog({ draft, dispatch, onSaved, onCancel }: ReviewDialogProps) {
+  const onSave = (severity: Severity, text: string) => {
+    const comment = {
+      id: draft.existing?.id ?? newId(),
+      card: draft.card.id,
+      severity,
+      text,
+      lines: draft.lines,
+      createdAt: draft.existing?.createdAt ?? new Date().toISOString(),
+    }
+    dispatch({ type: 'saveComment', comment, adoptProvisional: draft.prefill !== null })
+    onCancel()
+    onSaved?.()
+  }
+  const onDelete = () => {
+    if (draft.existing) dispatch({ type: 'deleteComment', id: draft.existing.id })
+    onCancel()
+  }
   const start = draft.existing ?? draft.prefill
   const [severity, setSeverity] = useState<Severity>(start?.severity ?? 'comment')
   const [text, setText] = useState(start?.text ?? '')
